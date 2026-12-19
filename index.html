@@ -162,11 +162,11 @@ input.in[readonly]{background:var(--sub);color:var(--text2)}
     <label class="f">경위 배명일<input class="in" type="date" name="rank" required></label>
   </div>
   <div>
-    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px">근무성적평정 (50점 만점)</div>
+    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px">근무성적평정 (50점 만점) · 모르면 비워 두세요</div>
     <div class="grid3">
-      <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal" required></label>
-      <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal" required></label>
-      <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal" required></label>
+      <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal" placeholder="미입력"></label>
+      <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal" placeholder="미입력"></label>
+      <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal" placeholder="미입력"></label>
     </div>
   </div>
   <label class="tgl"><input type="checkbox" data-split> 제1요소(30) + 제2요소(20)로 나눠 입력</label>
@@ -212,7 +212,7 @@ input.in[readonly]{background:var(--sub);color:var(--text2)}
 /* ===== 계산 (사무실 엑셀 "경감 근속승진 점수 계산식"과 동일) ===== */
 const K = { career: 0.148, lowerRate: 0.3, w: [0.5, 0.3, 0.2], max: 50, eligibleYears: 8 };
 const r3 = x => Math.round(x * 1000) / 1000;
-const f3 = x => r3(x).toFixed(3);
+const f3 = x => x == null ? '—' : r3(x).toFixed(3);
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const dot = s => s.replaceAll('-', '.');
@@ -228,6 +228,7 @@ function score(p, date, evals) {
   const rankM = months(p.rank, date), lowerM = months(p.first, p.rank);
   const conv = rankM + lowerM * K.lowerRate;
   const career = Math.min(K.max, conv * K.career);
+  if (!evals) return { rankM, lowerM, conv: r3(conv), career: r3(career), work: null, total: null }; // 근평 미입력: 경력만
   const work = workScore(evals);
   return { rankM, lowerM, conv: r3(conv), career: r3(career), work: r3(work), total: r3(work + career) };
 }
@@ -277,7 +278,7 @@ function renderScore() {
       <div><small>근무성적</small><div style="font-size:18px;font-weight:700">${f3(n.work)} <small>/ 50</small></div></div>
       <div><small>경력점수</small><div style="font-size:18px;font-weight:700">${f3(n.career)} <small>/ 50</small></div></div>
     </div>
-    <div style="margin-top:12px"><small>오늘(${dot(today)}) 기준 ${f3(t.total)} · 6개월마다 +${f3(6 * K.career)}</small></div>
+    ${n.work == null ? `<div style="margin-top:14px"><small>근무평정이 없어 경력점수만 계산했어요</small><button class="btn small" style="margin-top:10px;width:100%;background:#fff;color:#1E3A8A" data-act="editMe">근무평정 넣고 총점 보기</button></div>` : `<div style="margin-top:12px"><small>오늘(${dot(today)}) 기준 ${f3(t.total)} · 6개월마다 +${f3(6 * K.career)}</small></div>`}
   </section>
   <section class="card">
     <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
@@ -292,7 +293,7 @@ function renderScore() {
     <div class="row"><span class="k">환산 경력 × ${K.career}</span><span class="v accent" style="font-weight:700">${n.conv}개월</span></div>
   </div></section>
   <section class="card"><h2>근무성적평정</h2><div class="grid3">
-    ${['1년 이내 ×50%', '2년 이내 ×30%', '3년 이내 ×20%'].map((k, i) => `<div class="cell"><div class="k">${k}</div><div class="v">${p.evals[i]}</div></div>`).join('')}
+    ${['1년 이내 ×50%', '2년 이내 ×30%', '3년 이내 ×20%'].map((k, i) => `<div class="cell"><div class="k">${k}</div><div class="v">${p.evals?.[i] ?? '—'}</div></div>`).join('')}
   </div></section>${DISCLAIMER}
   <button class="btn ghost danger small" data-act="wipe" style="align-self:center">모든 데이터 삭제</button>`;
 }
@@ -324,6 +325,7 @@ let sim = null;
 function renderGoal() {
   const p = S.me; if (!p) { $('#goal').innerHTML = SETUP; return; }
   const next = baseDates(todayIso(), 1)[0], base = score(p, next, evalsAt(p, next));
+  if (!evalsAt(p, next)) { $('#goal').innerHTML = `<div class="card empty"><p style="margin:0 0 14px">근무평정을 넣으면 목표 도달일과 시뮬레이션을 볼 수 있어요.</p><button class="btn" data-act="editMe">근무평정 입력</button></div>`; return; }
   sim ??= [...evalsAt(p, next)];
   const hit = reachDate(p, S.goal);
   const gap = S.goal ? r3(S.goal - base.total) : null;
@@ -355,7 +357,7 @@ function renderGoal() {
 /* ===== 화면: 후보자 비교 ===== */
 function rankList(date) {
   const list = [];
-  if (S.me) list.push({ id: 'me', name: '나', me: true, ...score(S.me, date, evalsAt(S.me, date)) });
+  if (S.me && evalsAt(S.me, date)) list.push({ id: 'me', name: '나', me: true, ...score(S.me, date, evalsAt(S.me, date)) });
   for (const c of S.cands) list.push({ id: c.id, name: c.name, ...score(c, date, c.evals) });
   list.sort((a, b) => b.total - a.total);
   list.forEach((x, i) => { x.rank = i && x.total === list[i - 1].total ? list[i - 1].rank : i + 1; });
@@ -428,7 +430,7 @@ function openPerson(id) {
   $('#p-title').textContent = id === 'me' ? '내 정보' : p ? '후보 수정' : '후보 추가';
   $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p; $('#p-del').textContent = id === 'me' ? '내 정보 삭제' : '이 후보 삭제';
   f.name.value = p?.name || ''; f.first.value = p?.first || ''; f.rank.value = p?.rank || '';
-  [0, 1, 2].forEach(i => f['e' + i].value = p ? p.evals[i] : '');
+  [0, 1, 2].forEach(i => f['e' + i].value = p?.evals ? p.evals[i] : '');
   setSplit(f, !!p?.parts, p?.parts);
   openSheet($('#dlg-person'));
 }
@@ -441,9 +443,11 @@ $('#dlg-person').addEventListener('close', () => {
   }
   closedSheet();
   if (rv !== 'ok') return;
-  const ev = [0, 1, 2].map(i => num(f['e' + i].value));
+  const blank = [0, 1, 2].every(i => f['e' + i].value.trim() === '');
+  if (blank && editing !== 'me') { toast('후보는 근무평정을 넣어 주세요'); return; }
+  const ev = blank ? null : [0, 1, 2].map(i => num(f['e' + i].value));
   if (!splitValid(f)) { toast('제1요소는 0~30, 제2요소는 0~20 사이로 넣어 주세요'); return; }
-  if (ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 0~50 사이로 넣어 주세요'); return; }
+  if (ev && ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 세 칸 모두 0~50 사이로 넣어 주세요'); return; }
   if (f.first.value > f.rank.value) { toast('경위 배명일이 최초 배명일보다 빨라요'); return; }
   const data = { first: f.first.value, rank: f.rank.value, evals: ev, parts: f.querySelector('[data-split]').checked ? readParts(f) : null };
   if (editing === 'me') { S.me = { ...S.me, ...data, over: S.me?.over || {} }; sim = null; }
@@ -460,7 +464,7 @@ let evDate = null;
 function openEval(d) {
   evDate = d; const f = $('#f-eval'), cur = S.me.over?.[d];
   $('#e-title').textContent = `${dot(d)} 근무평정`;
-  [0, 1, 2].forEach(i => { f['e' + i].value = cur ? cur[i] : ''; f['e' + i].placeholder = evalsAt(S.me, d)[i]; });
+  [0, 1, 2].forEach(i => { f['e' + i].value = cur ? cur[i] : ''; f['e' + i].placeholder = evalsAt(S.me, d)?.[i] ?? ''; });
   setSplit(f, false);
   openSheet($('#dlg-eval'));
 }
