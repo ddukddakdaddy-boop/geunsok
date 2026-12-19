@@ -289,7 +289,11 @@ function renderScore() {
   </section>
   <section class="card">
     <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
-    <p class="note" style="margin-top:6px">${dot(el)}${ok ? '부터 대상이에요' : `에 ${K.eligibleYears}년이 채워져요 (남은 ${months(today, el)}개월) · 첫 대상 기준일 ${dot(baseOnOrAfter(el))}`}</p>
+    <div class="rows" style="margin-top:12px">
+      <div class="row"><span class="k">8년 충족일</span><span class="v">${dot(el)}</span></div>
+      ${ok ? '' : `<div class="row"><span class="k">남은 기간</span><span class="v">${months(today, el)}개월</span></div>`}
+      <div class="row"><span class="k">${ok ? '다음 기준일' : '첫 대상 기준일'}</span><span class="v accent" style="font-weight:700">${dot(next)}</span></div>
+    </div>
   </section>
   <section class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">근평 관리 <span class="note" style="font-weight:500">(${dot(next)} 반영분)</span></h2><button class="btn soft small" data-act="editMe">수정</button></div>
