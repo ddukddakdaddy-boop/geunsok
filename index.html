@@ -103,7 +103,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .sheet h3{margin:0;font-size:18px;font-weight:800}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions{display:flex;gap:10px}.actions .btn{flex:1}
-.danger{color:#DC2626}
+.btn.danger,.danger{color:#DC2626}
+.help{background:var(--sub);border-radius:12px;padding:12px 14px}.help summary{font-size:13px;font-weight:700;cursor:pointer}.help p{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 [hidden]{display:none!important}
@@ -163,6 +164,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal" required></label>
     </div>
   </div>
+  <details class="help"><summary>근무성적평정 점수는 어디서 보나요?</summary>
+    <p class="note">매년 10월 31일 기준으로 받는 근무성적평정 결과(50점 만점)예요. '1년 이내'는 가장 최근 평정, '2년 이내'는 그 전 해, '3년 이내'는 그 전전 해 점수를 넣어요. 본인 점수는 소속 인사(경무) 담당에게 확인하세요.</p>
+  </details>
   <p class="note">휴직 등 경력에서 빠지는 기간은 계산하지 않아요. 해당되면 배명일을 그만큼 늦춰 넣어 주세요.</p>
   <div class="actions">
     <button class="btn ghost" value="cancel" formnovalidate>취소</button>
@@ -184,6 +188,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <button class="btn ghost" value="clear" formnovalidate>직전 평정 사용</button>
     <button class="btn" value="ok">저장</button>
   </div>
+</form></dialog>
+
+<dialog id="dlg-confirm"><form class="sheet" method="dialog">
+  <h3 id="c-title">삭제할까요?</h3>
+  <p class="note" id="c-msg"></p>
+  <div class="actions"><button class="btn ghost" value="cancel">취소</button><button class="btn" style="background:#DC2626;color:#fff" value="ok">삭제</button></div>
 </form></dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -274,7 +284,8 @@ function renderScore() {
   </div></section>
   <section class="card"><h2>근무성적평정</h2><div class="grid3">
     ${['1년 이내 ×50%', '2년 이내 ×30%', '3년 이내 ×20%'].map((k, i) => `<div class="cell"><div class="k">${k}</div><div class="v">${p.evals[i]}</div></div>`).join('')}
-  </div></section>${DISCLAIMER}`;
+  </div></section>${DISCLAIMER}
+  <button class="btn ghost danger small" data-act="wipe" style="align-self:center">모든 데이터 삭제</button>`;
 }
 
 /* ===== 화면: 점수표 ===== */
@@ -358,10 +369,10 @@ function renderCompare() {
     <div class="chips" role="group" aria-label="기준일">${dates.map((d, i) => `<button class="chip" data-cmp="${i}" aria-pressed="${i === S.cmpIdx}">${dot(d)}</button>`).join('')}</div>
     <div class="row"><span style="font-weight:600">선발 인원</span><div class="stepper"><button data-q="-1" aria-label="인원 줄이기">−</button><span>${S.quota}명</span><button data-q="1" aria-label="인원 늘리기">+</button></div></div>
   </section>
-  ${list.length < 2 ? `<div class="card empty">${S.me ? '' : '먼저 점수 탭에서 내 정보를 넣어 주세요.<br>'}비교할 후보를 추가해 주세요.</div>` : `
-  <section class="card" style="padding:4px 0">${above.map(item).join('')}
+  ${list.length ? `<section class="card" style="padding:4px 0">${above.map(item).join('')}
     <div class="cut">선발 ${S.quota}명${inZone > S.quota ? ` · 동점 포함 ${inZone}명` : ''} · 커트 ${f3(cut)}</div>
-    ${below.map(item).join('')}</section>`}
+    ${below.map(item).join('')}</section>` : ''}
+  ${!S.me || list.length < 2 ? `<div class="card empty">${S.me ? '' : '점수 탭에서 내 정보를 넣으면 나도 순위에 들어가요.<br>'}${list.length < 2 ? '비교할 후보를 추가해 주세요.' : ''}</div>` : ''}
   <p class="note">점수가 같으면 같은 순위로, 커트라인 동점자는 모두 합격권에 표시해요. 후보를 누르면 고칠 수 있어요. 이름 대신 별칭을 쓰는 걸 권해요. 후보는 기준일과 상관없이 입력한 평정을 그대로 써요.</p>${DISCLAIMER}`;
 }
 
@@ -384,7 +395,20 @@ addEventListener('popstate', e => {
   show(e.state?.tab || 'score', false);
 });
 function openSheet(d) { d.showModal(); history.pushState({ tab, sheet: 1 }, ''); }
-function closedSheet() { if (history.state?.sheet) history.back(); }
+function closedSheet() {
+  if (!history.state?.sheet) return Promise.resolve();
+  return new Promise(r => { addEventListener('popstate', () => setTimeout(r), { once: true }); history.back(); });
+}
+let onConfirm = null;
+async function ask(title, msg, fn) {
+  await closedSheet();
+  $('#c-title').textContent = title; $('#c-msg').textContent = msg; onConfirm = fn;
+  openSheet($('#dlg-confirm'));
+}
+$('#dlg-confirm').addEventListener('close', async () => {
+  const ok = $('#dlg-confirm').returnValue === 'ok', fn = onConfirm; onConfirm = null;
+  await closedSheet(); if (ok && fn) { fn(); save(); sim = null; renderAll(); toast('삭제했어요'); }
+});
 
 /* ===== 시트: 사람 ===== */
 let editing = null;
@@ -393,14 +417,19 @@ function openPerson(id) {
   editing = id; const f = $('#f-person');
   const p = id === 'me' ? S.me : S.cands.find(c => c.id === id);
   $('#p-title').textContent = id === 'me' ? '내 정보' : p ? '후보 수정' : '후보 추가';
-  $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p || id === 'me';
+  $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p; $('#p-del').textContent = id === 'me' ? '내 정보 삭제' : '이 후보 삭제';
   f.name.value = p?.name || ''; f.first.value = p?.first || ''; f.rank.value = p?.rank || '';
   [0, 1, 2].forEach(i => f['e' + i].value = p ? p.evals[i] : '');
   openSheet($('#dlg-person'));
 }
 $('#dlg-person').addEventListener('close', () => {
-  const rv = $('#dlg-person').returnValue, f = $('#f-person'); closedSheet();
-  if (rv === 'delete') { S.cands = S.cands.filter(c => c.id !== editing); save(); renderAll(); toast('삭제했어요'); return; }
+  const rv = $('#dlg-person').returnValue, f = $('#f-person'), id = editing;
+  if (rv === 'delete') {
+    return id === 'me'
+      ? ask('내 정보를 삭제할까요?', '배명일, 근무평정, 기준일별 평정, 목표 점수가 지워져요. 후보 목록은 남아요.', () => { S.me = null; S.goal = null; })
+      : ask('이 후보를 삭제할까요?', `${S.cands.find(c => c.id === id)?.name || '후보'}의 정보가 지워져요.`, () => { S.cands = S.cands.filter(c => c.id !== id); });
+  }
+  closedSheet();
   if (rv !== 'ok') return;
   const ev = [0, 1, 2].map(i => num(f['e' + i].value));
   if (ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 0~50 사이로 넣어 주세요'); return; }
@@ -440,6 +469,7 @@ document.addEventListener('click', e => {
   const a = t.dataset.act;
   if (a === 'editMe') return openPerson('me');
   if (a === 'addCand') return S.me ? openPerson(null) : (toast('먼저 내 정보를 넣어 주세요'), openPerson('me'));
+  if (a === 'wipe') return ask('모든 데이터를 삭제할까요?', '내 정보, 기준일별 평정, 목표, 후보 목록이 이 기기에서 모두 지워지고 되돌릴 수 없어요.', () => { S = { v: 1, me: null, cands: [], quota: 3, goal: null, cmpIdx: 0 }; });
   if (a === 'simReset') { sim = null; return renderGoal(); }
   if (t.dataset.date) return openEval(t.dataset.date);
   if (t.dataset.cand) return openPerson(t.dataset.cand);
