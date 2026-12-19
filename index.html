@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>경감 근속점수</title>
+<meta name="description" content="경감 근속승진 점수(근무성적 50 + 경력 50)를 계산하고 시점별·후보자별로 비교하는 앱">
+<meta name="theme-color" content="#F6F7F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --bg:#F6F7F9;--surface:#fff;--sub:#F3F4F6;--line:#EEF0F3;--line2:#E5E7EB;
+  --text:#111827;--text2:#4B5563;--text3:#6B7280;
+  --main:#2F5BEA;--main-ink:#fff;--main-soft:#EEF2FE;--hero:#2F5BEA;
+  --gold:#C2410C;--gold-soft:#FFF7ED;--gold-ink:#9A3412;
+  --r:16px;--font:"Pretendard Variable",Pretendard,-apple-system,system-ui,"Noto Sans KR",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0F1115;--surface:#181B21;--sub:#22262E;--line:#262A32;--line2:#2E333C;
+  --text:#F3F4F6;--text2:#A8AFBB;--text3:#8B93A0;
+  --main:#7B98FF;--main-ink:#0F1115;--main-soft:#1E2742;--hero:#2F4FC4;
+  --gold:#FB923C;--gold-soft:#2A1C12;--gold-ink:#FDBA74;
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.45}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+header{padding:calc(16px + env(safe-area-inset-top)) 20px 8px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.3px}
+.lead{margin:4px 0 0;font-size:12.5px;color:var(--text2)}
+main{flex:1;padding:8px 20px calc(96px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border-radius:var(--r);padding:18px}
+.card h2{margin:0 0 12px;font-size:15px;font-weight:700}
+.hero{background:var(--hero);color:#fff;border-radius:20px;padding:22px}
+.hero .big{font-size:44px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.hero .pair{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero .pair>div{background:rgba(255,255,255,.15);border-radius:12px;padding:10px 12px}
+.hero small{font-size:12.5px;opacity:.92}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.row .k{color:var(--text2)}.row .v{font-weight:600;text-align:right}
+.rows{display:flex;flex-direction:column;gap:10px}
+.hr{height:1px;background:var(--line)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cell{background:var(--sub);border-radius:12px;padding:10px;text-align:center}
+.cell .k{font-size:12px;color:var(--text2)}.cell .v{font-size:17px;font-weight:700;margin-top:4px}
+.accent{color:var(--main)}.gold{color:var(--gold)}
+.note{font-size:12px;color:var(--text2);line-height:1.55;margin:0}
+.btn{height:48px;border:0;border-radius:12px;background:var(--main);color:var(--main-ink);font-weight:700;font-size:15px;padding:0 18px}
+.btn.soft{background:var(--main-soft);color:var(--main)}
+.btn.ghost{background:transparent;border:1px solid var(--line2);color:var(--text)}
+.btn.small{height:44px;font-size:14px;padding:0 14px}
+.icon-btn{width:44px;height:44px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;color:var(--text2)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--main-soft);color:var(--main);vertical-align:2px}
+.badge.gold{background:var(--gold-soft);color:var(--gold)}
+/* table */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.tbl th,.tbl td{padding:13px 0;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.tbl thead th{font-size:12px;font-weight:600;color:var(--text2);padding:10px 0}
+.tbl th:first-child,.tbl td:first-child{text-align:left;padding-left:18px}
+.tbl th:last-child,.tbl td:last-child{padding-right:18px}
+.tbl tbody tr:last-child>*{border-bottom:0}
+.tbl tbody tr{cursor:pointer}
+.tbl .d{font-weight:600}.tbl .sub{display:block;font-size:11px;font-weight:600;margin-top:2px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:3px;background:var(--main);margin-right:5px;vertical-align:middle}
+.muted{color:var(--text3)}
+/* form */
+label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text2);font-weight:600}
+input.in{height:48px;border:1px solid var(--line2);border-radius:12px;padding:0 14px;font-size:16px;font-weight:600;background:var(--surface);color:var(--text);width:100%}
+input.in:focus{outline:2px solid var(--main);outline-offset:-1px;border-color:transparent}
+input[type=range]{width:100%;accent-color:var(--main);margin:6px 0 0;height:28px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--main);border-radius:4px}
+.goalbox{margin-top:14px;padding:14px;background:var(--gold-soft);border-radius:12px;color:var(--gold-ink)}
+.goalbox b{display:block;font-size:22px;color:var(--gold);margin-top:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.chip{flex:0 0 auto;height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--surface);font-size:13px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--main-ink)}
+.stepper{display:flex;align-items:center;gap:6px}.stepper span{min-width:44px;text-align:center;font-weight:800;font-size:16px}
+.stepper button{width:44px;height:40px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font-size:18px}
+.cand{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);width:100%;background:transparent;border-left:0;border-right:0;border-bottom:0;text-align:left}
+.cand:first-child{border-top:0}
+.cand.me{background:var(--main-soft)}
+.rk{width:28px;height:28px;border-radius:14px;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--sub);color:var(--text2);flex:0 0 auto}
+.rk.in{background:var(--main);color:var(--main-ink)}
+.cand .nm{font-size:15px;font-weight:700}.cand .ds{font-size:12px;color:var(--text2)}
+.cand .sc{margin-left:auto;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.cut{display:flex;align-items:center;gap:8px;padding:8px 16px;color:var(--gold);font-size:12px;font-weight:700}
+.cut::before,.cut::after{content:"";flex:1;border-top:2px dashed var(--gold)}
+.empty{text-align:center;padding:28px 10px;color:var(--text2);font-size:14px}
+/* nav */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line2);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:68px}
+nav.tabs button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--text2)}
+nav.tabs button[aria-current=page]{color:var(--main);font-weight:700}
+/* sheet */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:520px;max-height:92dvh;border-radius:20px 20px 0 0;background:var(--surface);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.sheet{padding:20px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+.sheet h3{margin:0;font-size:18px;font-weight:800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:10px}.actions .btn{flex:1}
+.danger{color:#DC2626}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 1. 점수 -->
+  <section id="v-score" data-view>
+    <header>
+      <h1>경감 근속점수</h1>
+      <button class="icon-btn" aria-label="내 정보 수정" data-act="editMe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    </header>
+    <main id="score"></main>
+  </section>
+  <!-- 2. 점수표 -->
+  <section id="v-table" data-view hidden>
+    <header><div><h1>시점별 점수표</h1><p class="lead">매년 1.1 · 7.1 기준 · 기준일을 누르면 그때 근무평정을 따로 넣을 수 있어요</p></div></header>
+    <main id="table"></main>
+  </section>
+  <!-- 3. 목표 -->
+  <section id="v-goal" data-view hidden>
+    <header><h1>목표 · 시뮬레이션</h1></header>
+    <main id="goal"></main>
+  </section>
+  <!-- 4. 비교 -->
+  <section id="v-compare" data-view hidden>
+    <header>
+      <div><h1>후보자 비교</h1><p class="lead">입력한 정보는 이 기기에만 저장돼요</p></div>
+      <button class="btn soft small" data-act="addCand">+ 후보 추가</button>
+    </header>
+    <main id="compare"></main>
+  </section>
+</div>
+
+<nav class="tabs" aria-label="화면 전환"><div class="in">
+  <button data-tab="score"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>점수</button>
+  <button data-tab="table"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/></svg>점수표</button>
+  <button data-tab="goal"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></svg>목표</button>
+  <button data-tab="compare"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5M18 14.5c1.8.8 3 2.6 3 5"/></svg>비교</button>
+</div></nav>
+
+<!-- 사람 정보 시트 (나/후보 공용) -->
+<dialog id="dlg-person"><form class="sheet" method="dialog" id="f-person">
+  <h3 id="p-title">내 정보</h3>
+  <label class="f" id="p-name-wrap">이름(별칭)<input class="in" name="name" maxlength="20" placeholder="예: 후보 A"></label>
+  <div class="two">
+    <label class="f">최초 배명일<input class="in" type="date" name="first" required></label>
+    <label class="f">경위 배명일<input class="in" type="date" name="rank" required></label>
+  </div>
+  <div>
+    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px">근무성적평정 (50점 만점)</div>
+    <div class="grid3">
+      <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal" required></label>
+      <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal" required></label>
+      <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal" required></label>
+    </div>
+  </div>
+  <p class="note">휴직 등 경력에서 빠지는 기간은 계산하지 않아요. 해당되면 배명일을 그만큼 늦춰 넣어 주세요.</p>
+  <div class="actions">
+    <button class="btn ghost" value="cancel" formnovalidate>취소</button>
+    <button class="btn" value="ok">저장</button>
+  </div>
+  <button class="btn ghost danger" value="delete" id="p-del" formnovalidate hidden>이 후보 삭제</button>
+</form></dialog>
+
+<!-- 기준일 평정 시트 -->
+<dialog id="dlg-eval"><form class="sheet" method="dialog" id="f-eval">
+  <h3 id="e-title">기준일 근무평정</h3>
+  <p class="note">이 기준일부터 적용할 1·2·3년 이내 평정이에요. 비워 두면 직전 평정을 이어서 써요.</p>
+  <div class="grid3">
+    <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal"></label>
+    <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal"></label>
+    <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal"></label>
+  </div>
+  <div class="actions">
+    <button class="btn ghost" value="clear" formnovalidate>직전 평정 사용</button>
+    <button class="btn" value="ok">저장</button>
+  </div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* ===== 계산 (사무실 엑셀 "경감 근속승진 점수 계산식"과 동일) ===== */
+const K = { career: 0.148, lowerRate: 0.3, w: [0.5, 0.3, 0.2], max: 50, eligibleYears: 8 };
+const r3 = x => Math.round(x * 1000) / 1000;
+const f3 = x => r3(x).toFixed(3);
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
+const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const dot = s => s.replaceAll('-', '.');
+const todayIso = () => { const t = new Date(); return iso(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+// 만 개월 수 (엑셀과 같이 일 단위는 버림)
+function months(a, b) {
+  const A = parse(a), B = parse(b);
+  const m = (B.y - A.y) * 12 + (B.m - A.m) - (B.d < A.d ? 1 : 0);
+  return Math.max(0, m);
+}
+const workScore = e => e[0] * K.w[0] + e[1] * K.w[1] + e[2] * K.w[2];
+function score(p, date, evals) {
+  const rankM = months(p.rank, date), lowerM = months(p.first, p.rank);
+  const conv = rankM + lowerM * K.lowerRate;
+  const career = Math.min(K.max, conv * K.career);
+  const work = workScore(evals);
+  return { rankM, lowerM, conv: r3(conv), career: r3(career), work: r3(work), total: r3(work + career) };
+}
+// 1.1 · 7.1 기준일 목록 (오늘 이후)
+function baseDates(from, n) {
+  const F = parse(from), out = [];
+  let y = F.y, jul = from < iso(F.y, 7, 1);           // 오늘 이후 첫 1.1 또는 7.1
+  if (!jul) y++;
+  for (let i = 0; i < n; i++) { out.push(iso(y, jul ? 7 : 1, 1)); if (jul) y++; jul = !jul; }
+  return out;
+}
+const eligibleDate = p => { const R = parse(p.rank); return iso(R.y + K.eligibleYears, R.m, R.d); };
+// 기준일에 적용할 평정: 그 날짜 이하 중 가장 최근 직접 입력값, 없으면 기본값
+function evalsAt(p, date) {
+  const keys = Object.keys(p.over || {}).filter(k => k <= date).sort();
+  return keys.length ? p.over[keys.at(-1)] : p.evals;
+}
+
+/* ===== 저장 ===== */
+const KEY = 'geunsok.v1';
+let S = load();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {}
+  return { v: 1, me: null, cands: [], quota: 3, goal: null, cmpIdx: 0 };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간을 쓸 수 없어요'); } }
+
+/* ===== 공통 UI ===== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let toastT;
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1800); }
+const DISCLAIMER = '<p class="note">사무실 엑셀 계산식(근무성적 50 + 경력 50, 경력 × 0.148) 기준이에요. 공식 점수는 인사 담당에게 확인하세요.</p>';
+const SETUP = `<div class="card empty"><p style="margin:0 0 14px">먼저 배명일과 근무평정을 넣어 주세요.</p><button class="btn" data-act="editMe">내 정보 입력</button></div>`;
+
+/* ===== 화면: 점수 ===== */
+function renderScore() {
+  const p = S.me; if (!p) { $('#score').innerHTML = SETUP; return; }
+  const today = todayIso(), next = baseDates(today, 1)[0];
+  const n = score(p, next, evalsAt(p, next)), t = score(p, today, evalsAt(p, today));
+  const el = eligibleDate(p), ok = el <= today;
+  $('#score').innerHTML = `
+  <section class="hero">
+    <small>다음 기준일 ${dot(next)} 예상 총점</small>
+    <div style="display:flex;align-items:baseline;gap:6px;margin-top:6px"><span class="big">${f3(n.total)}</span><span style="opacity:.85">/ 100</span></div>
+    <div class="pair">
+      <div><small>근무성적</small><div style="font-size:18px;font-weight:700">${f3(n.work)} <small>/ 50</small></div></div>
+      <div><small>경력점수</small><div style="font-size:18px;font-weight:700">${f3(n.career)} <small>/ 50</small></div></div>
+    </div>
+    <div style="margin-top:12px"><small>오늘(${dot(today)}) 기준 ${f3(t.total)} · 6개월마다 +${f3(6 * K.career)}</small></div>
+  </section>
+  <section class="card">
+    <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
+    <p class="note" style="margin-top:6px">${dot(el)}${ok ? '부터 대상이에요' : `에 ${K.eligibleYears}년이 채워져요 (남은 ${months(today, el)}개월)`}</p>
+  </section>
+  <section class="card"><h2>재직 기간 (${dot(next)} 기준)</h2><div class="rows">
+    <div class="row"><span class="k">최초 배명일</span><span class="v">${dot(p.first)}</span></div>
+    <div class="row"><span class="k">경위 배명일</span><span class="v">${dot(p.rank)}</span></div>
+    <div class="hr"></div>
+    <div class="row"><span class="k">경위 경력 (100%)</span><span class="v">${n.rankM}개월</span></div>
+    <div class="row"><span class="k">경사 이하 경력 (30%)</span><span class="v">${n.lowerM}개월 → ${r3(n.lowerM * K.lowerRate)}</span></div>
+    <div class="row"><span class="k">환산 경력 × ${K.career}</span><span class="v accent" style="font-weight:700">${n.conv}개월</span></div>
+  </div></section>
+  <section class="card"><h2>근무성적평정</h2><div class="grid3">
+    ${['1년 이내 ×50%', '2년 이내 ×30%', '3년 이내 ×20%'].map((k, i) => `<div class="cell"><div class="k">${k}</div><div class="v">${p.evals[i]}</div></div>`).join('')}
+  </div></section>${DISCLAIMER}`;
+}
+
+/* ===== 화면: 점수표 ===== */
+const timeline = (p, n = 8) => baseDates(todayIso(), n).map(d => ({ d, ...score(p, d, evalsAt(p, d)), own: !!(p.over && p.over[d]) }));
+function reachDate(p, goal) { return goal ? timeline(p, 60).find(r => r.total >= goal) : null; }
+function renderTable() {
+  const p = S.me; if (!p) { $('#table').innerHTML = SETUP; return; }
+  const rows = timeline(p), hit = reachDate(p, S.goal), el = eligibleDate(p);
+  const left = Math.max(0, Math.ceil(K.max / K.career - rows[0].conv));
+  $('#table').innerHTML = `
+  <section class="card row">
+    <div><div class="note">1년마다 오르는 점수</div><div style="font-size:22px;font-weight:800" class="accent">+${f3(12 * K.career)}</div></div>
+    <div style="text-align:right"><div class="note">경력 50점 만점까지</div><div style="font-size:22px;font-weight:800">${left ? left + '개월' : '만점'}</div></div>
+  </section>
+  <section class="card" style="padding:4px 0"><table class="tbl">
+    <thead><tr><th scope="col" style="width:34%">기준일</th><th scope="col" style="width:22%">근무</th><th scope="col" style="width:20%">경력</th><th scope="col" style="width:24%">총점</th></tr></thead>
+    <tbody>${rows.map((r, i) => {
+      const isHit = hit && hit.d === r.d, cls = i === 0 ? 'accent' : isHit ? 'gold' : '';
+      const sub = r.d < el ? '<span class="sub muted">자격 전</span>' : i === 0 ? '<span class="sub accent">다음 기준일</span>' : isHit ? `<span class="sub gold">목표 ${S.goal}점 도달</span>` : r.own ? '<span class="sub accent">평정 직접 입력</span>' : '';
+      return `<tr data-date="${r.d}" tabindex="0" aria-label="${dot(r.d)} 근무평정 입력"><th scope="row" class="d ${cls}">${dot(r.d)}${sub}</th><td>${r.own ? '<span class="dot"></span>' : ''}${f3(r.work)}</td><td>${f3(r.career)}</td><td class="${cls}" style="font-weight:${cls ? 800 : 700}">${f3(r.total)}</td></tr>`;
+    }).join('')}</tbody></table></section>
+  <p class="note">파란 점 = 평정을 직접 넣은 기준일, 안 넣은 기준일은 직전 평정을 이어서 써요 · 경력 = (경위 월수 + 경사 이하 월수 × 0.3) × 0.148, 50점 상한</p>${DISCLAIMER}`;
+}
+
+/* ===== 화면: 목표 · 시뮬레이션 ===== */
+let sim = null;
+function renderGoal() {
+  const p = S.me; if (!p) { $('#goal').innerHTML = SETUP; return; }
+  const next = baseDates(todayIso(), 1)[0], base = score(p, next, evalsAt(p, next));
+  sim ??= [...evalsAt(p, next)];
+  const hit = reachDate(p, S.goal);
+  const gap = S.goal ? r3(S.goal - base.total) : null;
+  const pct = S.goal ? Math.max(0, Math.min(100, base.total / S.goal * 100)) : 0;
+  const ns = score(p, next, sim), diff = r3(ns.total - base.total);
+  $('#goal').innerHTML = `
+  <section class="card">
+    <label class="f" for="goal-in" style="font-size:15px;color:var(--text);font-weight:700">목표 점수 (예: 작년 합격선)</label>
+    <input id="goal-in" class="in" style="margin-top:10px;font-size:17px" inputmode="decimal" placeholder="예: 76.000" value="${S.goal ?? ''}">
+    ${S.goal ? `<div class="goalbox">${hit ? `목표 도달 예상일<b>${dot(hit.d)}</b>${hit.d === next ? '다음 기준일에 이미 넘어요' : `${f3(hit.total)}점 · 지금 평정이 이어진다고 가정`}` : '20년 안에는 목표에 닿지 않아요<b>—</b>'}</div>
+    <div style="margin-top:14px"><div class="row" style="font-size:12px"><span class="k">다음 기준일 ${f3(base.total)}</span><span class="k">${gap > 0 ? `목표까지 ${f3(gap)}` : '목표 넘음'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}
+  </section>
+  <section class="card">
+    <h2 style="margin:0">근무평정이 바뀌면?</h2>
+    <p class="note" style="margin:4px 0 14px">${dot(next)} 기준 · 평정을 움직이면 총점이 바로 다시 계산돼요</p>
+    <div class="rows">${['1년 이내', '2년 이내', '3년 이내'].map((k, i) => `
+      <div><div class="row" style="font-size:13px"><label for="s${i}" class="k">${k}</label><span class="v ${sim[i] !== evalsAt(p, next)[i] ? 'accent' : ''}" id="sv${i}">${sim[i]}</span></div>
+      <input id="s${i}" data-sim="${i}" type="range" min="40" max="50" step="0.05" value="${sim[i]}"></div>`).join('')}
+    </div>
+    <div class="row" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <span class="k">바뀐 총점</span>
+      <span style="font-size:22px;font-weight:800"><span id="sim-total">${f3(ns.total)}</span> <span style="font-size:14px" id="sim-diff" class="${diff >= 0 ? 'gold' : 'muted'}">${diff >= 0 ? '+' : ''}${f3(diff)}</span></span>
+    </div>
+    <p class="note" style="margin-top:10px">1년 이내 평정 1점 = 총점 ${K.w[0]}점 = 경위 근무 약 ${(K.w[0] / K.career).toFixed(1)}개월</p>
+    <button class="btn ghost small" style="margin-top:12px;width:100%" data-act="simReset">원래 평정으로</button>
+  </section>${DISCLAIMER}`;
+}
+
+/* ===== 화면: 후보자 비교 ===== */
+function rankList(date) {
+  const list = [];
+  if (S.me) list.push({ id: 'me', name: '나', me: true, ...score(S.me, date, evalsAt(S.me, date)) });
+  for (const c of S.cands) list.push({ id: c.id, name: c.name, ...score(c, date, c.evals) });
+  list.sort((a, b) => b.total - a.total);
+  list.forEach((x, i) => { x.rank = i && x.total === list[i - 1].total ? list[i - 1].rank : i + 1; });
+  list.forEach(x => { x.tie = list.filter(y => y.total === x.total).length > 1; });
+  return list;
+}
+function renderCompare() {
+  const dates = baseDates(todayIso(), 4); S.cmpIdx = Math.min(S.cmpIdx, 3);
+  const date = dates[S.cmpIdx], list = rankList(date);
+  const q = Math.min(S.quota, Math.max(1, list.length));
+  const cut = list.length ? list[q - 1].total : null;
+  const inZone = list.filter(x => x.total >= cut).length;
+  const item = x => `<button class="cand ${x.me ? 'me' : ''}" data-cand="${x.id}">
+    <span class="rk ${x.total >= cut ? 'in' : ''}">${x.rank}</span>
+    <span><span class="nm">${esc(x.name)}${x.me ? ' <span class="badge">내 점수</span>' : ''}</span><br><span class="ds">근무 ${f3(x.work)} · 경력 ${f3(x.career)}${x.tie ? ' · <b class="gold">동점</b>' : ''}</span></span>
+    <span class="sc ${x.me ? 'accent' : x.total < cut ? 'muted' : ''}">${f3(x.total)}</span></button>`;
+  const above = list.filter(x => x.total >= cut), below = list.filter(x => x.total < cut);
+  $('#compare').innerHTML = `
+  <section class="card" style="display:flex;flex-direction:column;gap:12px;padding:14px 16px">
+    <div class="chips" role="group" aria-label="기준일">${dates.map((d, i) => `<button class="chip" data-cmp="${i}" aria-pressed="${i === S.cmpIdx}">${dot(d)}</button>`).join('')}</div>
+    <div class="row"><span style="font-weight:600">선발 인원</span><div class="stepper"><button data-q="-1" aria-label="인원 줄이기">−</button><span>${S.quota}명</span><button data-q="1" aria-label="인원 늘리기">+</button></div></div>
+  </section>
+  ${list.length < 2 ? `<div class="card empty">${S.me ? '' : '먼저 점수 탭에서 내 정보를 넣어 주세요.<br>'}비교할 후보를 추가해 주세요.</div>` : `
+  <section class="card" style="padding:4px 0">${above.map(item).join('')}
+    <div class="cut">선발 ${S.quota}명${inZone > S.quota ? ` · 동점 포함 ${inZone}명` : ''} · 커트 ${f3(cut)}</div>
+    ${below.map(item).join('')}</section>`}
+  <p class="note">점수가 같으면 같은 순위로, 커트라인 동점자는 모두 합격권에 표시해요. 후보를 누르면 고칠 수 있어요. 이름 대신 별칭을 쓰는 걸 권해요. 후보는 기준일과 상관없이 입력한 평정을 그대로 써요.</p>${DISCLAIMER}`;
+}
+
+/* ===== 탭 · 뒤로가기 ===== */
+const TABS = ['score', 'table', 'goal', 'compare'];
+const R = { score: renderScore, table: renderTable, goal: renderGoal, compare: renderCompare };
+let tab = 'score';
+function show(t, push = true) {
+  tab = t;
+  document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.id !== 'v-' + t);
+  document.querySelectorAll('[data-tab]').forEach(b => b.dataset.tab === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  R[t](); scrollTo(0, 0);
+  if (push && t !== 'score') history.pushState({ tab: t }, '');
+}
+const renderAll = () => R[tab]();
+// 폰 뒤로가기: 시트 닫기 → 첫 탭으로 → 그다음에만 앱 종료
+addEventListener('popstate', e => {
+  const open = document.querySelector('dialog[open]');
+  if (open) { open.close('cancel'); return; }
+  show(e.state?.tab || 'score', false);
+});
+function openSheet(d) { d.showModal(); history.pushState({ tab, sheet: 1 }, ''); }
+function closedSheet() { if (history.state?.sheet) history.back(); }
+
+/* ===== 시트: 사람 ===== */
+let editing = null;
+const num = v => { const n = parseFloat(String(v).trim()); return Number.isFinite(n) ? n : NaN; };
+function openPerson(id) {
+  editing = id; const f = $('#f-person');
+  const p = id === 'me' ? S.me : S.cands.find(c => c.id === id);
+  $('#p-title').textContent = id === 'me' ? '내 정보' : p ? '후보 수정' : '후보 추가';
+  $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p || id === 'me';
+  f.name.value = p?.name || ''; f.first.value = p?.first || ''; f.rank.value = p?.rank || '';
+  [0, 1, 2].forEach(i => f['e' + i].value = p ? p.evals[i] : '');
+  openSheet($('#dlg-person'));
+}
+$('#dlg-person').addEventListener('close', () => {
+  const rv = $('#dlg-person').returnValue, f = $('#f-person'); closedSheet();
+  if (rv === 'delete') { S.cands = S.cands.filter(c => c.id !== editing); save(); renderAll(); toast('삭제했어요'); return; }
+  if (rv !== 'ok') return;
+  const ev = [0, 1, 2].map(i => num(f['e' + i].value));
+  if (ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 0~50 사이로 넣어 주세요'); return; }
+  if (f.first.value > f.rank.value) { toast('경위 배명일이 최초 배명일보다 빨라요'); return; }
+  const data = { first: f.first.value, rank: f.rank.value, evals: ev };
+  if (editing === 'me') { S.me = { ...S.me, ...data, over: S.me?.over || {} }; sim = null; }
+  else {
+    const name = f.name.value.trim() || `후보 ${String.fromCharCode(65 + S.cands.length % 26)}`;
+    const c = S.cands.find(c => c.id === editing);
+    c ? Object.assign(c, data, { name }) : S.cands.push({ id: 'c' + Date.now().toString(36), name, ...data });
+  }
+  save(); renderAll(); toast('저장했어요');
+});
+
+/* ===== 시트: 기준일 평정 ===== */
+let evDate = null;
+function openEval(d) {
+  evDate = d; const f = $('#f-eval'), cur = S.me.over?.[d];
+  $('#e-title').textContent = `${dot(d)} 근무평정`;
+  [0, 1, 2].forEach(i => { f['e' + i].value = cur ? cur[i] : ''; f['e' + i].placeholder = evalsAt(S.me, d)[i]; });
+  openSheet($('#dlg-eval'));
+}
+$('#dlg-eval').addEventListener('close', () => {
+  const rv = $('#dlg-eval').returnValue, f = $('#f-eval'); closedSheet();
+  S.me.over ||= {};
+  if (rv === 'clear') { delete S.me.over[evDate]; save(); renderAll(); return; }
+  if (rv !== 'ok') return;
+  const ev = [0, 1, 2].map(i => num(f['e' + i].value === '' ? f['e' + i].placeholder : f['e' + i].value));
+  if (ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 0~50 사이로 넣어 주세요'); return; }
+  S.me.over[evDate] = ev; save(); renderAll(); toast('저장했어요');
+});
+
+/* ===== 이벤트 위임 ===== */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,tr[data-date]'); if (!t) return;
+  if (t.dataset.tab) return show(t.dataset.tab);
+  const a = t.dataset.act;
+  if (a === 'editMe') return openPerson('me');
+  if (a === 'addCand') return S.me ? openPerson(null) : (toast('먼저 내 정보를 넣어 주세요'), openPerson('me'));
+  if (a === 'simReset') { sim = null; return renderGoal(); }
+  if (t.dataset.date) return openEval(t.dataset.date);
+  if (t.dataset.cand) return openPerson(t.dataset.cand);
+  if (t.dataset.cmp) { S.cmpIdx = +t.dataset.cmp; save(); return renderCompare(); }
+  if (t.dataset.q) { S.quota = Math.max(1, Math.min(50, S.quota + +t.dataset.q)); save(); return renderCompare(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-date]')) openEval(e.target.dataset.date); });
+document.addEventListener('input', e => {
+  if (e.target.dataset.sim) {
+    const i = +e.target.dataset.sim, p = S.me, next = baseDates(todayIso(), 1)[0], orig = evalsAt(p, next);
+    sim[i] = r3(+e.target.value);
+    const base = score(p, next, orig).total, tot = score(p, next, sim).total, d = r3(tot - base);
+    const sv = $('#sv' + i); sv.textContent = sim[i]; sv.classList.toggle('accent', sim[i] !== orig[i]);
+    $('#sim-total').textContent = f3(tot);
+    const sd = $('#sim-diff'); sd.textContent = (d >= 0 ? '+' : '') + f3(d); sd.className = d >= 0 ? 'gold' : 'muted';
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'goal-in') { const g = num(e.target.value); S.goal = isNaN(g) || g <= 0 ? null : r3(g); save(); renderGoal(); }
+});
+
+show('score', false);
+if (!S.me) openPerson('me');
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
