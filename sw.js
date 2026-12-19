@@ -1,5 +1,5 @@
 // 네트워크 우선: 새 배포가 항상 먼저 보이고, 오프라인일 때만 캐시 사용
-const C = 'geunsok-v5';
+const C = 'geunsok-v6';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

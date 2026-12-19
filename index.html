@@ -164,9 +164,9 @@ input.in[readonly]{background:var(--sub);color:var(--text2)}
   <div>
     <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px">근무성적평정 (50점 만점) · 모르면 비워 두세요</div>
     <div class="grid3">
-      <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal" placeholder="미입력"></label>
-      <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal" placeholder="미입력"></label>
-      <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal" placeholder="미입력"></label>
+      <label class="f"><span data-yl="0">1년 이내</span><input class="in" name="e0" inputmode="decimal" placeholder="미입력"></label>
+      <label class="f"><span data-yl="1">2년 이내</span><input class="in" name="e1" inputmode="decimal" placeholder="미입력"></label>
+      <label class="f"><span data-yl="2">3년 이내</span><input class="in" name="e2" inputmode="decimal" placeholder="미입력"></label>
     </div>
   </div>
   <label class="tgl"><input type="checkbox" data-split> 제1요소(30) + 제2요소(20)로 나눠 입력</label>
@@ -187,9 +187,9 @@ input.in[readonly]{background:var(--sub);color:var(--text2)}
   <h3 id="e-title">기준일 근무평정</h3>
   <p class="note">이 기준일부터 적용할 1·2·3년 이내 평정이에요. 비워 두면 직전 평정을 이어서 써요.</p>
   <div class="grid3">
-    <label class="f">1년 이내<input class="in" name="e0" inputmode="decimal"></label>
-    <label class="f">2년 이내<input class="in" name="e1" inputmode="decimal"></label>
-    <label class="f">3년 이내<input class="in" name="e2" inputmode="decimal"></label>
+    <label class="f"><span data-yl="0">1년 이내</span><input class="in" name="e0" inputmode="decimal"></label>
+    <label class="f"><span data-yl="1">2년 이내</span><input class="in" name="e1" inputmode="decimal"></label>
+    <label class="f"><span data-yl="2">3년 이내</span><input class="in" name="e2" inputmode="decimal"></label>
   </div>
   <label class="tgl"><input type="checkbox" data-split> 제1요소(30) + 제2요소(20)로 나눠 입력</label>
   <div class="split" hidden></div>
@@ -240,6 +240,9 @@ function baseDates(from, n) {
   for (let i = 0; i < n; i++) { out.push(iso(y, jul ? 7 : 1, 1)); if (jul) y++; jul = !jul; }
   return out;
 }
+// 기준일에 반영되는 근평 연도: 근무성적 평정 기준일(10.31)이 지난 가장 최근 해부터 3년
+const YEARS = ['1년 이내', '2년 이내', '3년 이내'];
+const evalYears = date => { const Y = parse(date).y, y = date >= iso(Y, 10, 31) ? Y : Y - 1; return [y, y - 1, y - 2]; };
 const eligibleDate = p => { const R = parse(p.rank); return iso(R.y + K.eligibleYears, R.m, R.d); };
 // 기준일에 적용할 평정: 그 날짜 이하 중 가장 최근 직접 입력값, 없으면 기본값
 function evalsAt(p, date) {
@@ -284,6 +287,15 @@ function renderScore() {
     <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
     <p class="note" style="margin-top:6px">${dot(el)}${ok ? '부터 대상이에요' : `에 ${K.eligibleYears}년이 채워져요 (남은 ${months(today, el)}개월)`}</p>
   </section>
+  <section class="card">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">근평 관리 <span class="note" style="font-weight:500">(${dot(next)} 반영분)</span></h2><button class="btn soft small" data-act="editMe">수정</button></div>
+    <div class="rows">${evalYears(next).map((y, i) => { const e = evalsAt(p, next)?.[i]; return `
+      <div class="row"><span><b>${y}년</b> 평정 <span class="note">· ${YEARS[i]} ×${K.w[i] * 100}%</span></span><span class="v">${e ?? '<span class="muted">미입력</span>'}${e != null ? ` <span class="note">→ ${f3(e * K.w[i])}</span>` : ''}</span></div>`; }).join('')}
+      <div class="hr"></div>
+      <div class="row"><span class="k">근무성적 합계</span><span class="v accent" style="font-weight:800">${f3(n.work)} / 50</span></div>
+    </div>
+    <p class="note" style="margin-top:8px">근평은 매년 10월 31일 기준으로 매겨요. 다음 근평이 나오면 '수정'에서 한 칸씩 밀어 넣어 주세요.</p>
+  </section>
   <section class="card"><h2>재직 기간 (${dot(next)} 기준)</h2><div class="rows">
     <div class="row"><span class="k">최초 배명일</span><span class="v">${dot(p.first)}</span></div>
     <div class="row"><span class="k">경위 배명일</span><span class="v">${dot(p.rank)}</span></div>
@@ -292,9 +304,7 @@ function renderScore() {
     <div class="row"><span class="k">경사 이하 경력 (30%)</span><span class="v">${n.lowerM}개월 → ${r3(n.lowerM * K.lowerRate)}</span></div>
     <div class="row"><span class="k">환산 경력 × ${K.career}</span><span class="v accent" style="font-weight:700">${n.conv}개월</span></div>
   </div></section>
-  <section class="card"><h2>근무성적평정</h2><div class="grid3">
-    ${['1년 이내 ×50%', '2년 이내 ×30%', '3년 이내 ×20%'].map((k, i) => `<div class="cell"><div class="k">${k}</div><div class="v">${p.evals?.[i] ?? '—'}</div></div>`).join('')}
-  </div></section>${DISCLAIMER}
+${DISCLAIMER}
   <button class="btn ghost danger small" data-act="wipe" style="align-self:center">모든 데이터 삭제</button>`;
 }
 
@@ -424,8 +434,9 @@ $('#dlg-confirm').addEventListener('close', async () => {
 /* ===== 시트: 사람 ===== */
 let editing = null;
 const num = v => { const n = parseFloat(String(v).trim()); return Number.isFinite(n) ? n : NaN; };
+const labelYears = (f, date) => f.querySelectorAll('[data-yl]').forEach(el => el.textContent = `${evalYears(date)[+el.dataset.yl]}년`);
 function openPerson(id) {
-  editing = id; const f = $('#f-person');
+  editing = id; const f = $('#f-person'); labelYears(f, baseDates(todayIso(), 1)[0]);
   const p = id === 'me' ? S.me : S.cands.find(c => c.id === id);
   $('#p-title').textContent = id === 'me' ? '내 정보' : p ? '후보 수정' : '후보 추가';
   $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p; $('#p-del').textContent = id === 'me' ? '내 정보 삭제' : '이 후보 삭제';
@@ -449,7 +460,7 @@ $('#dlg-person').addEventListener('close', () => {
   if (!splitValid(f)) { toast('제1요소는 0~30, 제2요소는 0~20 사이로 넣어 주세요'); return; }
   if (ev && ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 세 칸 모두 0~50 사이로 넣어 주세요'); return; }
   if (f.first.value > f.rank.value) { toast('경위 배명일이 최초 배명일보다 빨라요'); return; }
-  const data = { first: f.first.value, rank: f.rank.value, evals: ev, parts: f.querySelector('[data-split]').checked ? readParts(f) : null };
+  const data = { first: f.first.value, rank: f.rank.value, evals: ev, parts: splitOn(f) ? readParts(f) : null };
   if (editing === 'me') { S.me = { ...S.me, ...data, over: S.me?.over || {} }; sim = null; }
   else {
     const name = f.name.value.trim() || `후보 ${String.fromCharCode(65 + S.cands.length % 26)}`;
@@ -462,7 +473,7 @@ $('#dlg-person').addEventListener('close', () => {
 /* ===== 시트: 기준일 평정 ===== */
 let evDate = null;
 function openEval(d) {
-  evDate = d; const f = $('#f-eval'), cur = S.me.over?.[d];
+  evDate = d; const f = $('#f-eval'), cur = S.me.over?.[d]; labelYears(f, d);
   $('#e-title').textContent = `${dot(d)} 근무평정`;
   [0, 1, 2].forEach(i => { f['e' + i].value = cur ? cur[i] : ''; f['e' + i].placeholder = evalsAt(S.me, d)?.[i] ?? ''; });
   setSplit(f, false);
@@ -480,9 +491,8 @@ $('#dlg-eval').addEventListener('close', () => {
 });
 
 /* ===== 근평 요소별 입력 (제1요소 30 + 제2요소 20) ===== */
-const YEARS = ['1년 이내', '2년 이내', '3년 이내'];
 document.querySelectorAll('.split').forEach(el => el.innerHTML = YEARS.map((y, i) => `
-  <div class="sp"><span style="text-align:left">${y}</span>
+  <div class="sp"><span style="text-align:left" data-yl="${i}">${y}</span>
   <input class="in" data-part="${i}-0" inputmode="decimal" placeholder="1요소" aria-label="${y} 제1평정요소 (30점 만점)">
   <span>+</span><input class="in" data-part="${i}-1" inputmode="decimal" placeholder="2요소" aria-label="${y} 제2평정요소 (20점 만점)">
   <span>=</span><b data-sum="${i}">-</b></div>`).join('') + '<p class="note">제1요소: 기여도·포상 실적 등(30점) · 제2요소: 근무실적·직무능력·태도, 수·우·양·가(20점)</p>');
@@ -493,7 +503,7 @@ function setSplit(f, on, parts) {
     f['e' + i].readOnly = on;
     [0, 1].forEach(k => f.querySelector(`[data-part="${i}-${k}"]`).value = parts?.[i]?.[k] ?? '');
   });
-  if (on) [0, 1, 2].forEach(i => sumPart(f, i));
+  if (on && parts) [0, 1, 2].forEach(i => sumPart(f, i)); // 요소값이 없으면 기존 합계는 그대로 둠
 }
 function readParts(f) { return [0, 1, 2].map(i => [0, 1].map(k => num(f.querySelector(`[data-part="${i}-${k}"]`).value))); }
 function sumPart(f, i) {
@@ -501,7 +511,9 @@ function sumPart(f, i) {
   f.querySelector(`[data-sum="${i}"]`).textContent = ok ? r3(a + b) : '-';
   f['e' + i].value = ok ? r3(a + b) : '';
 }
-const splitValid = f => !f.querySelector('[data-split]').checked || readParts(f).every(([a, b]) => a >= 0 && a <= 30 && b >= 0 && b <= 20);
+const partsEmpty = f => readParts(f).flat().every(isNaN);
+const splitOn = f => f.querySelector('[data-split]').checked && !partsEmpty(f);
+const splitValid = f => !splitOn(f) || readParts(f).every(([a, b]) => a >= 0 && a <= 30 && b >= 0 && b <= 20);
 
 /* ===== 이벤트 위임 ===== */
 document.addEventListener('click', e => {
