@@ -243,6 +243,10 @@ function baseDates(from, n) {
 // 기준일에 반영되는 근평 연도: 근무성적 평정 기준일(10.31)이 지난 가장 최근 해부터 3년
 const YEARS = ['1년 이내', '2년 이내', '3년 이내'];
 const evalYears = date => { const Y = parse(date).y, y = date >= iso(Y, 10, 31) ? Y : Y - 1; return [y, y - 1, y - 2]; };
+// 그 날짜 당일이거나 이후인 첫 1.1 · 7.1
+const baseOnOrAfter = d => { const Y = parse(d).y; return d <= iso(Y, 1, 1) ? iso(Y, 1, 1) : d <= iso(Y, 7, 1) ? iso(Y, 7, 1) : iso(Y + 1, 1, 1); };
+// 볼 기준일: 이미 자격이 되면 다음 기준일, 아니면 8년을 채운 뒤 첫 기준일
+const targetDate = p => { const nx = baseDates(todayIso(), 1)[0], fe = baseOnOrAfter(eligibleDate(p)); return fe > nx ? fe : nx; };
 const eligibleDate = p => { const R = parse(p.rank); return iso(R.y + K.eligibleYears, R.m, R.d); };
 // 기준일에 적용할 평정: 그 날짜 이하 중 가장 최근 직접 입력값, 없으면 기본값
 function evalsAt(p, date) {
@@ -270,12 +274,12 @@ const SETUP = `<div class="card empty"><p style="margin:0 0 14px">먼저 배명�
 /* ===== 화면: 점수 ===== */
 function renderScore() {
   const p = S.me; if (!p) { $('#score').innerHTML = SETUP; return; }
-  const today = todayIso(), next = baseDates(today, 1)[0];
+  const today = todayIso(), next = targetDate(p), first = next !== baseDates(today, 1)[0];
   const n = score(p, next, evalsAt(p, next)), t = score(p, today, evalsAt(p, today));
   const el = eligibleDate(p), ok = el <= today;
   $('#score').innerHTML = `
   <section class="hero">
-    <small>다음 기준일 ${dot(next)} 예상 총점</small>
+    <small>${first ? '첫 대상 기준일' : '다음 기준일'} ${dot(next)} 예상 총점</small>
     <div style="display:flex;align-items:baseline;gap:6px;margin-top:6px"><span class="big">${f3(n.total)}</span><span style="opacity:.85">/ 100</span></div>
     <div class="pair">
       <div><small>근무성적</small><div style="font-size:18px;font-weight:700">${f3(n.work)} <small>/ 50</small></div></div>
@@ -285,7 +289,7 @@ function renderScore() {
   </section>
   <section class="card">
     <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
-    <p class="note" style="margin-top:6px">${dot(el)}${ok ? '부터 대상이에요' : `에 ${K.eligibleYears}년이 채워져요 (남은 ${months(today, el)}개월)`}</p>
+    <p class="note" style="margin-top:6px">${dot(el)}${ok ? '부터 대상이에요' : `에 ${K.eligibleYears}년이 채워져요 (남은 ${months(today, el)}개월) · 첫 대상 기준일 ${dot(baseOnOrAfter(el))}`}</p>
   </section>
   <section class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">근평 관리 <span class="note" style="font-weight:500">(${dot(next)} 반영분)</span></h2><button class="btn soft small" data-act="editMe">수정</button></div>
@@ -309,11 +313,11 @@ ${DISCLAIMER}
 }
 
 /* ===== 화면: 점수표 ===== */
-const timeline = (p, n = 8) => baseDates(todayIso(), n).map(d => ({ d, ...score(p, d, evalsAt(p, d)), own: !!(p.over && p.over[d]) }));
-function reachDate(p, goal) { return goal ? timeline(p, 60).find(r => r.total >= goal) : null; }
+const timeline = (p, n = 8) => { const t = targetDate(p); return [t, ...baseDates(t, n - 1)]; }; const timelineRows = (p, n = 8) => timeline(p, n).map(d => ({ d, ...score(p, d, evalsAt(p, d)), own: !!(p.over && p.over[d]) }));
+function reachDate(p, goal) { return goal ? timelineRows(p, 60).find(r => r.total >= goal) : null; }
 function renderTable() {
   const p = S.me; if (!p) { $('#table').innerHTML = SETUP; return; }
-  const rows = timeline(p), hit = reachDate(p, S.goal), el = eligibleDate(p);
+  const rows = timelineRows(p), hit = reachDate(p, S.goal), el = eligibleDate(p);
   const left = Math.max(0, Math.ceil(K.max / K.career - rows[0].conv));
   $('#table').innerHTML = `
   <section class="card row">
@@ -324,7 +328,7 @@ function renderTable() {
     <thead><tr><th scope="col" style="width:34%">기준일</th><th scope="col" style="width:22%">근무</th><th scope="col" style="width:20%">경력</th><th scope="col" style="width:24%">총점</th></tr></thead>
     <tbody>${rows.map((r, i) => {
       const isHit = hit && hit.d === r.d, cls = i === 0 ? 'accent' : isHit ? 'gold' : '';
-      const sub = r.d < el ? '<span class="sub muted">자격 전</span>' : i === 0 ? '<span class="sub accent">다음 기준일</span>' : isHit ? `<span class="sub gold">목표 ${S.goal}점 도달</span>` : r.own ? '<span class="sub accent">평정 직접 입력</span>' : '';
+      const sub = r.d < el ? '<span class="sub muted">자격 전</span>' : i === 0 ? `<span class="sub accent">${rows[0].d === baseDates(todayIso(), 1)[0] ? '다음 기준일' : '첫 대상 기준일'}</span>` : isHit ? `<span class="sub gold">목표 ${S.goal}점 도달</span>` : r.own ? '<span class="sub accent">평정 직접 입력</span>' : '';
       return `<tr data-date="${r.d}" tabindex="0" aria-label="${dot(r.d)} 근무평정 입력"><th scope="row" class="d ${cls}">${dot(r.d)}${sub}</th><td>${r.own ? '<span class="dot"></span>' : ''}${f3(r.work)}</td><td>${f3(r.career)}</td><td class="${cls}" style="font-weight:${cls ? 800 : 700}">${f3(r.total)}</td></tr>`;
     }).join('')}</tbody></table></section>
   <p class="note">파란 점 = 평정을 직접 넣은 기준일, 안 넣은 기준일은 직전 평정을 이어서 써요 · 경력 = (경위 월수 + 경사 이하 월수 × 0.3) × 0.148, 50점 상한</p>${DISCLAIMER}`;
@@ -334,7 +338,7 @@ function renderTable() {
 let sim = null;
 function renderGoal() {
   const p = S.me; if (!p) { $('#goal').innerHTML = SETUP; return; }
-  const next = baseDates(todayIso(), 1)[0], base = score(p, next, evalsAt(p, next));
+  const next = targetDate(p), base = score(p, next, evalsAt(p, next));
   if (!evalsAt(p, next)) { $('#goal').innerHTML = `<div class="card empty"><p style="margin:0 0 14px">근무평정을 넣으면 목표 도달일과 시뮬레이션을 볼 수 있어요.</p><button class="btn" data-act="editMe">근무평정 입력</button></div>`; return; }
   sim ??= [...evalsAt(p, next)];
   const hit = reachDate(p, S.goal);
@@ -345,8 +349,8 @@ function renderGoal() {
   <section class="card">
     <label class="f" for="goal-in" style="font-size:15px;color:var(--text);font-weight:700">목표 점수 (예: 작년 합격선)</label>
     <input id="goal-in" class="in" style="margin-top:10px;font-size:17px" inputmode="decimal" placeholder="예: 76.000" value="${S.goal ?? ''}">
-    ${S.goal ? `<div class="goalbox">${hit ? `목표 도달 예상일<b>${dot(hit.d)}</b>${hit.d === next ? '다음 기준일에 이미 넘어요' : `${f3(hit.total)}점 · 지금 평정이 이어진다고 가정`}` : '20년 안에는 목표에 닿지 않아요<b>—</b>'}</div>
-    <div style="margin-top:14px"><div class="row" style="font-size:12px"><span class="k">다음 기준일 ${f3(base.total)}</span><span class="k">${gap > 0 ? `목표까지 ${f3(gap)}` : '목표 넘음'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}
+    ${S.goal ? `<div class="goalbox">${hit ? `목표 도달 예상일<b>${dot(hit.d)}</b>${hit.d === next ? '이 기준일에 이미 넘어요' : `${f3(hit.total)}점 · 지금 평정이 이어진다고 가정`}` : '20년 안에는 목표에 닿지 않아요<b>—</b>'}</div>
+    <div style="margin-top:14px"><div class="row" style="font-size:12px"><span class="k">${dot(next)} ${f3(base.total)}</span><span class="k">${gap > 0 ? `목표까지 ${f3(gap)}` : '목표 넘음'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>` : ''}
   </section>
   <section class="card">
     <h2 style="margin:0">근무평정이 바뀌면?</h2>
@@ -436,7 +440,7 @@ let editing = null;
 const num = v => { const n = parseFloat(String(v).trim()); return Number.isFinite(n) ? n : NaN; };
 const labelYears = (f, date) => f.querySelectorAll('[data-yl]').forEach(el => el.textContent = `${evalYears(date)[+el.dataset.yl]}년`);
 function openPerson(id) {
-  editing = id; const f = $('#f-person'); labelYears(f, baseDates(todayIso(), 1)[0]);
+  editing = id; const f = $('#f-person'); labelYears(f, S.me ? targetDate(S.me) : baseDates(todayIso(), 1)[0]);
   const p = id === 'me' ? S.me : S.cands.find(c => c.id === id);
   $('#p-title').textContent = id === 'me' ? '내 정보' : p ? '후보 수정' : '후보 추가';
   $('#p-name-wrap').hidden = id === 'me'; $('#p-del').hidden = !p; $('#p-del').textContent = id === 'me' ? '내 정보 삭제' : '이 후보 삭제';
@@ -533,7 +537,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 document.addEventListener('input', e => {
   if (e.target.dataset.part) return sumPart(e.target.form, +e.target.dataset.part[0]);
   if (e.target.dataset.sim) {
-    const i = +e.target.dataset.sim, p = S.me, next = baseDates(todayIso(), 1)[0], orig = evalsAt(p, next);
+    const i = +e.target.dataset.sim, p = S.me, next = targetDate(p), orig = evalsAt(p, next);
     sim[i] = r3(+e.target.value);
     const base = score(p, next, orig).total, tot = score(p, next, sim).total, d = r3(tot - base);
     const sv = $('#sv' + i); sv.textContent = sim[i]; sv.classList.toggle('accent', sim[i] !== orig[i]);
