@@ -106,7 +106,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .btn.danger,.danger{color:#DC2626}
 .tgl{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;min-height:44px}.tgl input{width:20px;height:20px;accent-color:var(--main)}
 .split{display:flex;flex-direction:column;gap:8px;background:var(--sub);border-radius:12px;padding:12px}
-.sp{display:grid;grid-template-columns:62px 1fr 14px 1fr 14px 58px;align-items:center;gap:6px;font-size:13px}
+.sp{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line2)}.sp:last-of-type{border-bottom:0;padding-bottom:0}
+.sp-h{display:flex;justify-content:space-between;align-items:center;font-size:14px}.sp-h b{font-size:16px}
+.sp-r{display:grid;grid-template-columns:1fr 14px 1fr;align-items:center;gap:6px}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.grades button{height:40px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);font-size:14px;font-weight:700;color:var(--text2)}
+.grades button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--main-ink)}
 .sp .in{height:44px;font-size:15px;padding:0 10px}.sp b{text-align:right;font-size:15px}.sp span{text-align:center;color:var(--text2)}
 input.in[readonly]{background:var(--sub);color:var(--text2)}
 .help{background:var(--sub);border-radius:12px;padding:12px 14px}.help summary{font-size:13px;font-weight:700;cursor:pointer}.help p{margin-top:8px}
@@ -291,7 +296,7 @@ function renderScore() {
       <div><small>근무성적</small><div style="font-size:18px;font-weight:700">${f3(n.work)} <small>/ 50</small></div></div>
       <div><small>경력점수</small><div style="font-size:18px;font-weight:700">${f3(n.career)} <small>/ 50</small></div></div>
     </div>
-    ${n.work == null ? `<div style="margin-top:14px"><small>근무평정이 없어 경력점수만 계산했어요</small><button class="btn small" style="margin-top:10px;width:100%;background:#fff;color:#1E3A8A" data-act="editMe">근무평정 넣고 총점 보기</button></div>` : `<div style="margin-top:12px"><small>오늘(${dot(today)}) 기준 ${f3(t.total)} · 6개월마다 +${f3(6 * K.career)}</small></div>`}
+    ${n.work == null ? `<div style="margin-top:14px"><small>근무평정이 없어 경력점수만 계산했어요</small><button class="btn small" style="margin-top:10px;width:100%;background:#fff;color:#1E3A8A" data-act="editMe">근무평정 넣고 총점 보기</button></div>` : `${p.range && evalsAt(p, next) === p.evals ? `<div style="margin-top:12px"><small>등급 기준 범위 ${f3(score(p, next, p.range.lo).total)} ~ ${f3(score(p, next, p.range.hi).total)}</small></div>` : ''}<div style="margin-top:${p.range ? 4 : 12}px"><small>오늘(${dot(today)}) 기준 ${f3(t.total)} · 6개월마다 +${f3(6 * K.career)}</small></div>`}
   </section>
   <section class="card">
     <div class="row"><span style="font-weight:700">근속승진 자격 (경위 ${K.eligibleYears}년)</span><span class="badge ${ok ? '' : 'gold'}">${ok ? '충족' : '대기'}</span></div>
@@ -304,8 +309,8 @@ function renderScore() {
   ${retireCard(p, today, next)}
   <section class="card">
     <div class="row" style="margin-bottom:10px"><h2 style="margin:0">근평 관리 <span class="note" style="font-weight:500">(${dot(next)} 반영분)</span></h2><button class="btn soft small" data-act="editMe">수정</button></div>
-    <div class="rows">${evalYears(next).map((y, i) => { const e = evalsAt(p, next)?.[i]; return `
-      <div class="row"><span><b>${y}년</b> 평정 <span class="note">· ${YEARS[i]} ×${K.w[i] * 100}%</span></span><span class="v">${e ?? '<span class="muted">미입력</span>'}${e != null ? ` <span class="note">→ ${f3(e * K.w[i])}</span>` : ''}</span></div>`; }).join('')}
+    <div class="rows">${evalYears(next).map((y, i) => { const e = evalsAt(p, next)?.[i], g = evalsAt(p, next) === p.evals ? p.parts?.[i]?.[2] : null; return `
+      <div class="row"><span><b>${y}년</b> 평정 <span class="note">· ${YEARS[i]} ×${K.w[i] * 100}%</span></span><span class="v">${g ? `<span class="badge">${g}</span> ` : ''}${e ?? '<span class="muted">미입력</span>'}${e != null ? ` <span class="note">→ ${f3(e * K.w[i])}</span>` : ''}</span></div>`; }).join('')}
       <div class="hr"></div>
       <div class="row"><span class="k">근무성적 합계</span><span class="v accent" style="font-weight:800">${f3(n.work)} / 50</span></div>
     </div>
@@ -488,7 +493,8 @@ $('#dlg-person').addEventListener('close', () => {
   if (!splitValid(f)) { toast('제1요소는 0~30, 제2요소는 0~20 사이로 넣어 주세요'); return; }
   if (ev && ev.some(x => isNaN(x) || x < 0 || x > 50)) { toast('근무평정은 세 칸 모두 0~50 사이로 넣어 주세요'); return; }
   if (f.first.value > f.rank.value) { toast('경위 배명일이 최초 배명일보다 빨라요'); return; }
-  const data = { first: f.first.value, rank: f.rank.value, evals: ev, parts: splitOn(f) ? readParts(f) : null };
+  const data = { first: f.first.value, rank: f.rank.value, evals: ev, parts: splitOn(f) ? readParts(f).map((p, i) => [...p, readGrades(f)[i]]) : null };
+  data.range = evalRange(data.parts);
   if (editing === 'me') data.birth = f.birth.value || null;
   if (editing === 'me') { S.me = { ...S.me, ...data, over: S.me?.over || {} }; sim = null; }
   else {
@@ -520,17 +526,32 @@ $('#dlg-eval').addEventListener('close', () => {
 });
 
 /* ===== 근평 요소별 입력 (제1요소 30 + 제2요소 20) ===== */
+// 제2요소 등급별 점수 구간 (경정 이하, 시행규칙 제9조). 대표값은 구간 가운데
+const GRADE = { 수: [19, 20], 우: [16, 19], 양: [10, 16], 가: [0, 10] };
+const gMid = g => (GRADE[g][0] + GRADE[g][1]) / 2;
 document.querySelectorAll('.split').forEach(el => el.innerHTML = YEARS.map((y, i) => `
-  <div class="sp"><span style="text-align:left" data-yl="${i}">${y}</span>
-  <input class="in" data-part="${i}-0" inputmode="decimal" placeholder="1요소" aria-label="${y} 제1평정요소 (30점 만점)">
-  <span>+</span><input class="in" data-part="${i}-1" inputmode="decimal" placeholder="2요소" aria-label="${y} 제2평정요소 (20점 만점)">
-  <span>=</span><b data-sum="${i}">-</b></div>`).join('') + '<p class="note">제1요소: 기여도·포상 실적 등(30점) · 제2요소: 근무실적·직무능력·태도, 수·우·양·가(20점)</p>');
+  <div class="sp" data-row="${i}">
+    <div class="sp-h"><span><b data-yl="${i}">${y}</b> <span class="note">합계</span></span><b data-sum="${i}">-</b></div>
+    <div class="sp-r"><input class="in" data-part="${i}-0" inputmode="decimal" placeholder="1요소 (30)" aria-label="${y} 제1평정요소 (30점 만점)">
+    <span>+</span><input class="in" data-part="${i}-1" inputmode="decimal" placeholder="2요소 (20)" aria-label="${y} 제2평정요소 (20점 만점)"></div>
+    <div class="grades" role="group" aria-label="${y} 제2요소 등급">${Object.keys(GRADE).map(g => `<button type="button" data-g="${g}" data-gi="${i}" aria-pressed="false">${g}</button>`).join('')}</div>
+  </div>`).join('') + '<p class="note">제1요소: 기여도·포상 실적 등(30점). 제2요소: 근무실적·직무능력·태도(20점) — 점수를 모르면 통보받은 등급(수 19~20 · 우 16~19 · 양 10~16 · 가 10 미만)만 눌러도 돼요. 등급으로 넣으면 구간 가운데 값으로 계산하고 범위도 함께 보여 줘요.</p>');
+const gradeOf = (f, i) => f.querySelector(`[data-gi="${i}"][aria-pressed=true]`)?.dataset.g || null;
+function setGrade(f, i, g) { f.querySelectorAll(`[data-gi="${i}"]`).forEach(b => b.setAttribute('aria-pressed', b.dataset.g === g)); }
+const readGrades = f => [0, 1, 2].map(i => gradeOf(f, i));
+// 등급으로 넣은 해는 구간 아래·위 끝으로 계산한 근평 범위
+function evalRange(parts) {
+  if (!parts?.some(p => p[2])) return null;
+  const at = k => parts.map(([a, b, g]) => r3(a + (g ? GRADE[g][k] : b)));
+  return { lo: at(0), hi: at(1) };
+}
 function setSplit(f, on, parts) {
   f.querySelector('[data-split]').checked = on;
   f.querySelector('.split').hidden = !on;
   [0, 1, 2].forEach(i => {
     f['e' + i].readOnly = on;
     [0, 1].forEach(k => f.querySelector(`[data-part="${i}-${k}"]`).value = parts?.[i]?.[k] ?? '');
+    setGrade(f, i, parts?.[i]?.[2] || null);
   });
   if (on && parts) [0, 1, 2].forEach(i => sumPart(f, i)); // 요소값이 없으면 기존 합계는 그대로 둠
 }
@@ -547,6 +568,11 @@ const splitValid = f => !splitOn(f) || readParts(f).every(([a, b]) => a >= 0 && 
 /* ===== 이벤트 위임 ===== */
 document.addEventListener('click', e => {
   const t = e.target.closest('button,tr[data-date]'); if (!t) return;
+  if (t.dataset.g) {
+    const f = t.form, i = +t.dataset.gi, g = t.getAttribute('aria-pressed') === 'true' ? null : t.dataset.g;
+    setGrade(f, i, g); if (g) f.querySelector(`[data-part="${i}-1"]`).value = gMid(g);
+    return sumPart(f, i);
+  }
   if (t.dataset.tab) return show(t.dataset.tab);
   const a = t.dataset.act;
   if (a === 'editMe') return openPerson('me');
@@ -560,7 +586,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-date]')) openEval(e.target.dataset.date); });
 document.addEventListener('input', e => {
-  if (e.target.dataset.part) return sumPart(e.target.form, +e.target.dataset.part[0]);
+  if (e.target.dataset.part) {
+    const f = e.target.form, [i, k] = e.target.dataset.part.split('-').map(Number), g = gradeOf(f, i), v = num(e.target.value);
+    if (k === 1 && g && !(v >= GRADE[g][0] && v <= GRADE[g][1])) setGrade(f, i, null);
+    return sumPart(f, i);
+  }
   if (e.target.dataset.sim) {
     const i = +e.target.dataset.sim, p = S.me, next = targetDate(p), orig = evalsAt(p, next);
     sim[i] = r3(+e.target.value);
